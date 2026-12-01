@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LMS Aula Digital</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <!-- BARRA DE ACCESIBILIDAD Y TEMA (DISPONIBLE EN LOGIN Y APP) -->
+    <div class="accessibility-bar" aria-label="Opciones de accesibilidad">
+        <button type="button" class="a11y-btn" onclick="changeFontSize(-1)" title="Disminuir tamaño de fuente">A-</button>
+        <span id="font-size-indicator" class="a11y-label">100%</span>
+        <button type="button" class="a11y-btn" onclick="changeFontSize(1)" title="Aumentar tamaño de fuente">A+</button>
+        <button type="button" class="a11y-btn" id="btn-theme-mode" onclick="toggleDarkMode()" title="Cambiar fondo claro / oscuro">🌙 Oscuro</button>
+    </div>
+
+    <!-- PRELOADER -->
+    <div id="preloader">
+        <div class="preload-card">
+            <h2>Cargando LMS Aula Digital</h2>
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="preload-fill"></div>
+            </div>
+            <p id="preload-text">Inicializando componentes...</p>
+            <ul class="feature-list">
+                <li>✓ Aplicación estática lista para GitHub Pages</li>
+                <li>✓ Acceso independiente para Estudiante y Docente</li>
+                <li>✓ Gestión de asignaturas, talleres, asistencia y calificaciones</li>
+                <li>✓ Modo claro/oscuro y ajuste de tamaño de fuente</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- AUTENTICACIÓN -->
+    <div id="auth-screen" style="display: none;">
+        <div class="auth-container">
+            <h1 class="auth-title">LMS Aula Digital</h1>
+            <div class="tabs">
+                <button type="button" class="tab-btn active" onclick="switchAuthTab('login')">Ingresar</button>
+                <button type="button" class="tab-btn" onclick="switchAuthTab('register')">Registrarse</button>
+            </div>
+
+            <!-- LOGIN CON PERFIL ESTUDIANTE / DOCENTE -->
+            <div id="form-login">
+                <div class="role-switch">
+                    <button type="button" class="role-btn active" id="role-tab-estudiante" onclick="selectLoginRole('estudiante')">🎓 Login Estudiante</button>
+                    <button type="button" class="role-btn" id="role-tab-docente" onclick="selectLoginRole('docente')">👨‍🏫 Login Docente</button>
+                </div>
+
+                <form onsubmit="handleLogin(event)">
+                    <p id="login-role-hint" class="login-hint">Ingresa con tu cuenta de <strong>Estudiante</strong>.</p>
+                    <div id="login-error-box" class="error-banner" style="display: none;"></div>
+
+                    <div class="form-group">
+                        <label>Usuario</label>
+                        <input type="text" id="login-user" required placeholder="Tu usuario">
+                    </div>
+                    <div class="form-group">
+                        <label>Contraseña</label>
+                        <input type="password" id="login-pass" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn" id="btn-login-submit">Ingresar como Estudiante</button>
+
+                    <div id="student-code-link" class="center-link">
+                        <a href="#" onclick="openQrLoginModal()">Ingresar con código de clase</a>
+                    </div>
+                </form>
+            </div>
+
+            <!-- REGISTRO -->
+            <form id="form-register" style="display: none;" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label>Nombre Completo</label>
+                    <input type="text" id="reg-name" required placeholder="Nombre y apellido">
+                </div>
+                <div class="form-group">
+                    <label>Usuario</label>
+                    <input type="text" id="reg-user" required placeholder="Nombre de usuario">
+                </div>
+                <div class="form-group">
+                    <label>Contraseña</label>
+                    <input type="password" id="reg-pass" required placeholder="••••••••">
+                </div>
+                <div class="form-group">
+                    <label>Rol</label>
+                    <select id="reg-role" onchange="toggleRegCodeField()">
+                        <option value="docente">Docente</option>
+                        <option value="estudiante">Estudiante</option>
+                    </select>
+                </div>
+                <div class="form-group" id="group-reg-code" style="display: none;">
+                    <label>Código de Clase</label>
+                    <input type="text" id="reg-code" placeholder="Código dado por el docente">
+                </div>
+                <button type="submit" class="btn">Crear Cuenta</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- PANEL PRINCIPAL -->
+    <div id="app-layout">
+        <aside>
+            <div>
+                <div class="profile-card">
+                    <img id="user-avatar" class="avatar" src="" alt="Avatar">
+                    <h3 id="user-display-name">Usuario</h3>
+                    <small id="user-display-role" class="muted-text">Rol</small>
+                </div>
+                <ul class="nav-menu">
+                    <li class="nav-item active" onclick="showSection('dashboard')">Asignaturas</li>
+                    <li class="nav-item" id="nav-analytics" onclick="showSection('analytics')">Notas y Progreso</li>
+                    <li class="nav-item" id="nav-attendance" onclick="showSection('attendance')" style="display: none;">Asistencia</li>
+                    <li class="nav-item" onclick="openProfileModal()">Perfil y Color</li>
+                </ul>
+            </div>
+            <div>
+                <button class="btn btn-secondary" onclick="logout()">Salir de Sesión</button>
+            </div>
+        </aside>
+
+        <main>
+            <!-- ASIGNATURAS -->
+            <section id="sec-dashboard">
+                <div class="dashboard-header">
+                    <div>
+                        <h2>Mis Asignaturas</h2>
+                        <p class="muted-text">Selecciona una clase para ver actividades y participar</p>
+                    </div>
+                    <div id="teacher-actions" style="display: none;">
+                        <button class="btn" onclick="openCreateSubjectModal()">+ Nueva Asignatura</button>
+                    </div>
+                </div>
+                <div class="grid-cards" id="subjects-container"></div>
+            </section>
+
+            <!-- DETALLE DE ASIGNATURA -->
+            <section id="sec-subject-detail" style="display: none;">
+                <button class="btn btn-secondary btn-sm" onclick="showSection('dashboard')" style="margin-bottom: 1rem;">← Volver</button>
+                <div class="dashboard-header">
+                    <div>
+                        <h2 id="detail-subject-title">Asignatura</h2>
+                        <p id="detail-subject-desc" class="muted-text"></p>
+                        <span class="card-code">Código: <strong id="detail-subject-code">---</strong></span>
+                    </div>
+                    <div id="detail-teacher-ops" style="display: none; gap: 0.5rem;">
+                        <button class="btn btn-sm" onclick="openCreateActivityModal()">+ Nuevo Taller</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteCurrentSubject()">Eliminar Asignatura</button>
+                    </div>
+                </div>
+
+                <h3>Talleres y Actividades</h3>
+                <div class="grid-cards" id="activities-container" style="margin-top: 1rem;"></div>
+            </section>
+
+            <!-- DETALLE DE ACTIVIDAD Y CHAT -->
+            <section id="sec-activity-detail" style="display: none;">
+                <button class="btn btn-secondary btn-sm" onclick="showSection('subject-detail')" style="margin-bottom: 1rem;">← Volver a la Asignatura</button>
+                <div class="card" style="margin-bottom: 1.5rem;">
+                    <div class="dashboard-header">
+                        <h2 id="act-detail-title">Actividad</h2>
+                        <span id="act-teacher-delete-btn"></span>
+                    </div>
+                    <p id="act-detail-desc" style="margin-bottom: 1rem;"></p>
+                    <div id="act-resources" style="margin-bottom: 1rem;"></div>
+
+                    <div id="student-submission-zone" style="display: none; border-top: 1px solid var(--border); padding-top: 1rem;">
+                        <h4>Entrega del Estudiante</h4>
+                        <div id="submission-status" style="margin: 0.5rem 0;"></div>
+                        <input type="file" id="submission-file-input">
+                        <textarea id="submission-comment" placeholder="Comentarios sobre tu entrega..." style="margin-top: 0.5rem;"></textarea>
+                        <button class="btn btn-sm" onclick="submitWork()" style="margin-top: 0.5rem;">Enviar Tarea</button>
+                    </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+                    <div class="card">
+                        <h3 id="panel-submissions-title">Entregas</h3>
+                        <div id="submissions-list" style="margin-top: 1rem;"></div>
+                    </div>
+
+                    <div class="card">
+                        <h3>Chat de la Actividad</h3>
+                        <div class="chat-box" id="chat-messages"></div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="text" id="chat-input" placeholder="Escribe un mensaje..." onkeypress="handleChatKeyPress(event)">
+                            <button class="btn btn-sm" onclick="sendChatMessage()">Enviar</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ANALÍTICAS Y NOTAS -->
+            <section id="sec-analytics" style="display: none;">
+                <h2>Indicadores de Notas y Progreso</h2>
+                <div class="grid-cards" style="margin: 1.5rem 0;">
+                    <div class="card">
+                        <small class="muted-text">Promedio General</small>
+                        <h1 id="stat-avg-score" style="color: var(--primary);">0.0</h1>
+                    </div>
+                    <div class="card">
+                        <small class="muted-text">Entregas Calificadas</small>
+                        <h1 id="stat-completion-rate" style="color: var(--success);">0%</h1>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="dashboard-header">
+                        <h3>Registro de Calificaciones</h3>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-secondary btn-sm" onclick="exportGradesCSV()">Exportar CSV</button>
+                            <button class="btn btn-secondary btn-sm" onclick="exportGradesTXT()">Exportar TXT</button>
+                        </div>
+                    </div>
+                    <table id="grades-table">
+                        <thead>
+                            <tr>
+                                <th>Estudiante</th>
+                                <th>Asignatura</th>
+                                <th>Actividad</th>
+                                <th>Nota</th>
+                                <th>Retroalimentación</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- ASISTENCIA -->
+            <section id="sec-attendance" style="display: none;">
+                <div class="dashboard-header">
+                    <h2>Asistencia de Estudiantes</h2>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-secondary btn-sm" onclick="exportAttendanceCSV()">Exportar CSV</button>
+                        <button class="btn btn-secondary btn-sm" onclick="exportAttendanceTXT()">Exportar TXT</button>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-bottom: 1rem;">
+                    <div class="form-group" style="max-width: 300px;">
+                        <label>Asignatura</label>
+                        <select id="attendance-subject-select" onchange="renderAttendanceTable()"></select>
+                    </div>
+                    <div class="form-group" style="max-width: 300px;">
+                        <label>Fecha</label>
+                        <input type="date" id="attendance-date-input" onchange="renderAttendanceTable()">
+                    </div>
+                </div>
+
+                <div class="card">
+                    <table id="attendance-table">
+                        <thead>
+                            <tr>
+                                <th>Estudiante</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                    <button class="btn btn-sm" onclick="saveAttendance()" style="margin-top: 1rem;">Guardar Asistencia</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODALES -->
+    <div class="modal" id="modal-create-subject">
+        <div class="modal-content">
+            <h3>Nueva Asignatura</h3>
+            <form onsubmit="handleCreateSubject(event)" style="margin-top: 1rem;">
+                <div class="form-group">
+                    <label>Título</label>
+                    <input type="text" id="subj-title" required>
+                </div>
+                <div class="form-group">
+                    <label>Descripción</label>
+                    <textarea id="subj-desc" required></textarea>
+                </div>
+                <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-create-subject')">Cancelar</button>
+                    <button type="submit" class="btn btn-sm">Crear</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-create-activity">
+        <div class="modal-content">
+            <h3>Nuevo Taller / Actividad</h3>
+            <form onsubmit="handleCreateActivity(event)" style="margin-top: 1rem;">
+                <div class="form-group">
+                    <label>Título</label>
+                    <input type="text" id="act-title" required>
+                </div>
+                <div class="form-group">
+                    <label>Indicaciones</label>
+                    <textarea id="act-desc" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Archivo Adjunto</label>
+                    <input type="file" id="act-file">
+                </div>
+                <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-create-activity')">Cancelar</button>
+                    <button type="submit" class="btn btn-sm">Publicar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-qr">
+        <div class="modal-content" style="text-align: center;">
+            <h3 id="qr-modal-title">Código de Clase</h3>
+            <h1 id="qr-modal-code" style="font-family: monospace; color: var(--primary); margin: 0.5rem 0;">---</h1>
+            <canvas id="qr-canvas" style="margin: 1rem auto; display: block;"></canvas>
+            <button class="btn btn-secondary btn-sm" onclick="closeModal('modal-qr')">Cerrar</button>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-grade">
+        <div class="modal-content">
+            <h3>Calificar Entrega</h3>
+            <form onsubmit="handleSaveGrade(event)" style="margin-top: 1rem;">
+                <input type="hidden" id="grade-submission-id">
+                <div class="form-group">
+                    <label>Nota</label>
+                    <input type="number" id="grade-score" step="0.1" min="0" max="100" required>
+                </div>
+                <div class="form-group">
+                    <label>Comentarios</label>
+                    <textarea id="grade-feedback"></textarea>
+                </div>
+                <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-grade')">Cancelar</button>
+                    <button type="submit" class="btn btn-sm">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="modal-profile">
+        <div class="modal-content">
+            <h3>Perfil y Color</h3>
+            <form onsubmit="handleSaveProfile(event)" style="margin-top: 1rem;">
+                <div class="form-group">
+                    <label>Nombre</label>
+                    <input type="text" id="prof-name" required>
+                </div>
+                <div class="form-group">
+                    <label>Foto de Perfil</label>
+                    <input type="file" id="prof-avatar-file" accept="image/*">
+                </div>
+                <div class="form-group">
+                    <label>Color de Perfil</label>
+                    <input type="color" id="prof-color-picker" style="height: 40px; cursor: pointer;">
+                    <div class="color-presets">
+                        <div class="color-dot" style="background: #2563eb;" onclick="setThemeColor('#2563eb')"></div>
+                        <div class="color-dot" style="background: #059669;" onclick="setThemeColor('#059669')"></div>
+                        <div class="color-dot" style="background: #7c3aed;" onclick="setThemeColor('#7c3aed')"></div>
+                        <div class="color-dot" style="background: #db2777;" onclick="setThemeColor('#db2777')"></div>
+                        <div class="color-dot" style="background: #ea580c;" onclick="setThemeColor('#ea580c')"></div>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('modal-profile')">Cancelar</button>
+                    <button type="submit" class="btn btn-sm">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
